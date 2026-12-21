@@ -15,7 +15,7 @@ An unofficial, independent source-code patcher for the German Nintendo DS editio
 - Healing items are blocked during battle; held berries are allowed.
 - Experience is capped at the next Gym Leader's highest level (level 50 after eight badges).
 - All Pokémon can learn all HMs.
-- German in-game rule and status messages. The post-game-over surprise is deliberately not documented here.
+- German in-game rule and status messages by default; optional English mod-authored messages on the clean German base. The post-game-over surprise is deliberately not documented here.
 
 ### Build
 
@@ -28,9 +28,11 @@ Requirements: Python 3, LLVM Clang with ARM Thumb target support, a host C++ com
    python3 patch.py original.nds nuzlocke.nds /path/to/aletheia/tools
    ```
 
+   For English mod-authored messages, add `--messages en` to the same command. This is a message-language option only: the original German game, Pokémon names, menus and built-in Yes/No choices remain German. It is not support for an English cartridge dump.
+
 3. Open the generated file in your compatible emulator or DS homebrew loader; start a new save to see the new randomization. Back up existing saves first.
 
-The patcher rejects incompatible input and never overwrites the original or an existing output file. The clean German build and compression round-trip have been checked; a complete hardware playthrough of this release is not yet verified. English documentation is supplied, but English-language game ROMs are not supported by this version.
+The patcher rejects incompatible input and never overwrites the original or an existing output file. The clean German build and compression round-trip have been checked; a complete hardware playthrough of this release is not yet verified. English documentation and an optional English translation of the custom mod messages are supplied, but English-language cartridge ROMs are not supported by this version. The optional English message build passed structural and compression checks; gameplay rendering has not yet been verified.
 
 ## Deutsch
 
@@ -45,7 +47,7 @@ Ein inoffizieller, eigenständiger Quellcode-Patcher für Pokémon Schwarze Edit
 - Keine Heilitems im Kampf; getragene Beeren bleiben erlaubt.
 - Levelgrenze entsprechend dem höchsten Level des nächsten Arenaleiters (nach acht Orden: Level 50).
 - Alle Pokémon können sämtliche VMs erlernen.
-- Deutsche Regel- und Statusmeldungen. Die Überraschung nach Game Over bleibt absichtlich undokumentiert.
+- Standardmäßig deutsche Regel- und Statusmeldungen; optional englische Mod-Texte für die unveränderte deutsche Ausgangsversion. Die Überraschung nach Game Over bleibt absichtlich undokumentiert.
 
 ### Installation
 
@@ -58,9 +60,11 @@ Benötigt werden Python 3, LLVM Clang mit ARM/Thumb-Unterstützung, ein C++-Comp
    python3 patch.py original.nds nuzlocke.nds /pfad/zu/aletheia/tools
    ```
 
+   Für englische Mod-Texte ergänze den Befehl um `--messages en`. Diese Option ändert nur die neu geschriebenen Nachrichten; das deutsche Grundspiel, Pokémon-Namen, Menüs und eingebauten Ja/Nein-Auswahltexte bleiben deutsch. Englische Original-ROMs werden noch nicht unterstützt.
+
 3. Öffne das Ergebnis in deinem kompatiblen Emulator oder DS-Homebrew-Loader. Beginne für eine neue Zufallsauswahl einen neuen Spielstand. Sichere vorhandene Spielstände zuerst.
 
-Der Patcher lehnt unpassende Dateien ab und überschreibt weder Original noch vorhandene Ausgabedatei. Die Erstellung aus der unveränderten deutschen Version und die Kompression wurden geprüft; ein vollständiger Durchlauf auf Originalhardware steht für diese Fassung noch aus. Die Anleitung ist zweisprachig, die Spielversion selbst deutsch.
+Der Patcher lehnt unpassende Dateien ab und überschreibt weder Original noch vorhandene Ausgabedatei. Die Erstellung aus der unveränderten deutschen Version und die Kompression wurden geprüft; ein vollständiger Durchlauf auf Originalhardware steht für diese Fassung noch aus. Die Anleitung ist zweisprachig; die Spielversion selbst bleibt deutsch, mit optional englischen Mod-Nachrichten. Die englische Nachrichten-Fassung wurde auf Layout und Kompression geprüft, aber noch nicht im Spiel getestet.
 
 ---
 
