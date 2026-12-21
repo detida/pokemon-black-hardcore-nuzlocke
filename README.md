@@ -1,4 +1,4 @@
-# Hardcore Nuzlocke Randomizer — Pokémon Black (German / Deutsch)
+# Hardcore Nuzlocke Randomizer — Pokémon Black
 
 [Deutsch](#deutsch) · [English](#english)
 
