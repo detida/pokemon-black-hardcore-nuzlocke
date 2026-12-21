@@ -1,0 +1,5 @@
+# Never commit game data or generated binaries
+*
+!.gitignore
+!README.md
+!patch.py
