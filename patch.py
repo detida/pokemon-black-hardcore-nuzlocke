@@ -489,7 +489,7 @@ cap_text:
 pending_flag:
  .word 0
 prompt_text:
- .hword 69,115,32,112,97,115,115,105,101,114,116,32,110,105,99,104,116,115,46,65534,76,105,101,98,101,114,32,83,112,105,101,108,32,118,111,110,32,118,111,114,110,101,32,98,101,103,105,110,110,101,110,63,65535
+ .hword PROMPT_TEXT
 .balign 4
 
 .global starter_main_gate
@@ -1257,10 +1257,27 @@ def p32(a,o,v): struct.pack_into('<I',a,o,v)
 def require(condition, msg):
     if not condition: raise ValueError(msg)
 
-def assemble(pool,heal_items):
+def assemble(pool,heal_items,language='de'):
     with tempfile.TemporaryDirectory() as td:
         src=pathlib.Path(td)/'rules.s'; obj=src.with_suffix('.o')
-        src.write_text(ASM.replace("POOL_COUNT", str(len(pool))).replace("POOL_DATA", ",".join(map(str,pool))).replace("HEAL_ITEMS", ",".join(map(str,heal_items))).replace("CAP_TEXT", ",".join(map(str,[*map(ord,"Levelgrenze erreicht!"),65534,*map(ord,"Keine weiteren EP möglich."),65535]))).replace("HEAL_TEXT", ",".join(map(str,[*map(ord,"Keine Heilitems"),65534,*map(ord,"im Kampf erlaubt!"),65535]))))
+        def encode(lines):
+            words=[]
+            for i,line in enumerate(lines):
+                if i: words.append(65534)
+                words.extend(map(ord,line))
+            return ','.join(map(str,words+[65535]))
+        english=language=='en'
+        replacements={
+            "POOL_COUNT":str(len(pool)),
+            "POOL_DATA":",".join(map(str,pool)),
+            "HEAL_ITEMS":",".join(map(str,heal_items)),
+            "CAP_TEXT":encode(("Level cap reached!","No more EXP can be gained.") if english else ("Levelgrenze erreicht!","Keine weiteren EP möglich.")),
+            "HEAL_TEXT":encode(("No healing items","allowed in battle!") if english else ("Keine Heilitems","im Kampf erlaubt!")),
+            "PROMPT_TEXT":encode(("Nothing happened.","Start the game over?") if english else ("Es passiert nichts.","Lieber Spiel von vorne beginnen?")),
+        }
+        code=ASM
+        for key,value in replacements.items(): code=code.replace(key,value)
+        src.write_text(code)
         subprocess.run(['clang','-target','armv5te-none-eabi','-c',str(src),'-o',str(obj)],check=True)
         elf=obj.read_bytes()
     require(elf[:6]==b'\x7fELF\x01\x01','Unexpected ELF format')
@@ -1290,7 +1307,7 @@ def crc16(data):
         for _ in range(8): crc=(crc>>1)^(0xa001 if crc&1 else 0)
     return crc
 
-def patch_messages(rom, clean=False):
+def patch_messages(rom, clean=False, language="de"):
     """Edit only verified message records, keeping every archive and ROM offset fixed."""
     fnt,fat=u32(rom,0x40),u32(rom,0x48)
     files={}
@@ -1329,16 +1346,30 @@ def patch_messages(rom, clean=False):
         k=key;assert all(0<=v<=65535 for v in enc)
         for j in range(n-1,-1,-1):
             assert (struct.unpack_from('<H',rom,pos+2*j)[0]^k)==words[j];k=((k>>3)|(k<<13))&65535
-    for b,i,n,name in [(12,20,38,'Triorden'),(12,21,39,'Triorden'),(12,22,39,'Triorden'),(24,2,40,'Grundorden'),(34,2,41,'Käferorden'),(68,2,42,'Voltorden'),(102,2,44,'Seismo-Orden'),(113,2,43,'Jetorden'),(119,2,44,'Eiszapforden'),(126,2,44,'Legendenorden'),(126,10,47,'Legendenorden')]:
-        replace('a/0/0/3',b,i,n,[name+'!','1 neuer Fang erlaubt!'])
-    replace('a/0/0/2',15,67,55,['Fangen ist nicht erlaubt!','Prüfe dein Fangrecht.'])
-    replace('a/0/0/2',15,54,44,['GAME OVER','Dein ganzes Team ist besiegt!'])
-    replace('a/0/0/2',15,57,36,['Nuzlocke beendet.','A: Neustart'],False)
+    english=language=='en'
+    badges=[(12,20,38,'Triorden','Trio Badge'),(12,21,39,'Triorden','Trio Badge'),(12,22,39,'Triorden','Trio Badge'),(24,2,40,'Grundorden','Basic Badge'),(34,2,41,'Käferorden','Insect Badge'),(68,2,42,'Voltorden','Bolt Badge'),(102,2,44,'Seismo-Orden','Quake Badge'),(113,2,43,'Jetorden','Jet Badge'),(119,2,44,'Eiszapforden','Freeze Badge'),(126,2,44,'Legendenorden','Legend Badge'),(126,10,47,'Legendenorden','Legend Badge')]
+    for b,i,n,de,en in badges:
+        replace('a/0/0/3',b,i,n,[en+'!','1 new catch allowed!'] if english else [de+'!','1 neuer Fang erlaubt!'])
+    replace('a/0/0/2',15,67,55,['Catching is not allowed!','Check your catch limit.'] if english else ['Fangen ist nicht erlaubt!','Prüfe dein Fangrecht.'])
+    replace('a/0/0/2',15,54,44,['GAME OVER','Your whole team has fainted!'] if english else ['GAME OVER','Dein ganzes Team ist besiegt!'])
+    replace('a/0/0/2',15,57,36,['Nuzlocke ended.','A: Restart'] if english else ['Nuzlocke beendet.','A: Neustart'],False)
     # Only the own-Pokémon faint message (enemy and wild texts untouched).
-    words=[0xf000,0x0102,1,0]+list(map(ord,' freigelassen!'))+[0xffff]
+    words=[0xf000,0x0102,1,0]+list(map(ord,' released!' if english else ' freigelassen!'))+[0xffff]
     replace('a/0/0/2',14,0,20,[],False,raw_words=words)
     # Finished introduction with the implemented rules and restart flow.
     pages=[
+        ('Your Nuzlocke begins!','Starters, wild Pokémon and'),
+        ('trainer teams are randomized.','Up to 4 wild species per area.'),
+        ('Starters are never legendary','or mythical.'),
+        ('If a Pokémon reaches 0 HP,','it is automatically released.'),
+        ('Each new Badge allows you','to catch one more Pokémon.'),
+        ('If your whole team faints,','your adventure is over.'),
+        ('No healing items in battle.','Held Berries are allowed.'),
+        ('The level cap is the next',"Gym Leader's highest level."),
+        ('After 8 Badges, the cap is 50.',),
+        ('Every Pokémon can learn','every HM.',),
+        ('Good luck on your journey!',),
+    ] if english else [
         ('Deine Nuzlocke beginnt!','Starter, wilde Pokémon und'),
         ('Trainerteams sind zufällig.','Je Gebiet bis zu 4 wilde Arten.'),
         ('Starter sind nie legendär','oder mysteriös.'),
@@ -1361,18 +1392,18 @@ def patch_messages(rom, clean=False):
     # runtime from the same deterministic table used by the starter UI.
     pause=[0xf000,0xbe01,0]
     for slot,reply_len,choice_len,confirm_len,type_name in [
-        (0,177,9,21,'Pflanze'),(1,174,7,19,'Wasser'),(2,173,7,19,'Feuer')]:
+        (0,177,9,21,'Grass' if english else 'Pflanze'),(1,174,7,19,'Water' if english else 'Wasser'),(2,173,7,19,'Fire' if english else 'Feuer')]:
         tag=[0xf000,0x0101,1,slot]
         replace('a/0/0/3',30,7+slot,choice_len,[],False,raw_words=tag+[0xffff])
         replace('a/0/0/3',30,11+slot,confirm_len,[],False,
-                raw_words=list(map(ord,'War es '))+tag+[ord('?'),0xffff])
-        words=list(map(ord,'Ah, dein Starter war also'))+[0xfffe]+tag+[ord('!')]+pause+[0xfffe]
-        words+=list(map(ord,'Hier ist ein Geschenk für dich!'))+pause+[0xfffe]
-        words+=list(map(ord,'Dieses Item verstärkt Attacken'))+[0xfffe]+list(map(ord,'vom Typ '+type_name+'.'))+pause+[0xffff]
+                raw_words=list(map(ord,'Was it ' if english else 'War es '))+tag+[ord('?'),0xffff])
+        words=list(map(ord,'Ah, your starter was' if english else 'Ah, dein Starter war also'))+[0xfffe]+tag+[ord('!')]+pause+[0xfffe]
+        words+=list(map(ord,'Here is a gift for you!' if english else 'Hier ist ein Geschenk für dich!'))+pause+[0xfffe]
+        words+=list(map(ord,'This item boosts moves' if english else 'Dieses Item verstärkt Attacken'))+[0xfffe]+list(map(ord,('of the '+type_name+' type.') if english else ('vom Typ '+type_name+'.')))+pause+[0xffff]
         replace('a/0/0/3',30,3+slot,reply_len,[],False,raw_words=words)
     if clean:
-        replace('a/0/0/3',430,26,123,['Cheren: Dann nehme ich das andere.','Mal sehen, wie stark es ist!'])
-        replace('a/0/0/3',430,53,125,['Jetzt beginnt unser erstes Duell!','Zeig mir, was du kannst!'])
+        replace('a/0/0/3',430,26,123,['Cheren: I will take the other.','Let us see how strong it is!'] if english else ['Cheren: Dann nehme ich das andere.','Mal sehen, wie stark es ist!'])
+        replace('a/0/0/3',430,53,125,['Our first battle begins now!','Show me what you can do!'] if english else ['Jetzt beginnt unser erstes Duell!','Zeig mir, was du kannst!'])
     print('Badge, game-over, release, intro and starter quiz updated',flush=True)
 
 def u16(b,p):return struct.unpack_from('<H',b,p)[0]
@@ -1486,19 +1517,21 @@ def compact_arm9(arm, base, bi, blz):
     require(blz.decompress(packed)==arm,'Compact ARM9 round-trip mismatch')
     return packed
 
-def patch(source,dest,toolsdir):
+def patch(source,dest,toolsdir,language="de"):
+    require(language in ("de","en"),"Unsupported message language")
     sys.path.insert(0,str(toolsdir)); import blz
     rom=bytearray(source.read_bytes())
     source_sha=hashlib.sha256(rom).hexdigest()
     require(source_sha in (SOURCE_SHA,CLEAN_SHA),'Wrong source ROM; refusing to patch')
     clean=source_sha==CLEAN_SHA
+    require(language=="de" or clean,"English mod messages require the clean German source")
     require(not dest.exists(),'Destination exists; refusing to overwrite')
     pool=safe_pool(rom)
     s,e=narc_members(rom,"a/2/3/2")[0]
     require(e-s==627,"Unexpected battle item flags")
     heal_items=[i for i in range(1,e-s) if rom[s+i]&12]
     require(17 in heal_items and 23 in heal_items and 54 in heal_items and 4 not in heal_items,"Unexpected recovery item flags")
-    code,symbols=assemble(pool,heal_items)
+    code,symbols=assemble(pool,heal_items,language)
     print('Custom ITCM code:',len(code),'bytes; hooks:',symbols,flush=True)
     aoff,base,oldsize=u32(rom,0x20),u32(rom,0x28),u32(rom,0x2c)
     arm=bytearray(blz.decompress(rom[aoff:aoff+oldsize]))
@@ -1585,14 +1618,14 @@ def patch(source,dest,toolsdir):
         require(n==nn and sec+off+2*n<=e,'Starter label mismatch')
         pos=sec+off
         key=u16(rom,pos+2*(n-1))^65535
-        words=[0xf000,0xbe02,0]+list(map(ord,'Zufallsmon' if clean else 'Zufalls-Pokémon'))+[0xfffe,0xf000,0xbe02,0,0xf000,0x0101,1,1,0xffff]
+        words=[0xf000,0xbe02,0]+list(map(ord,'Random' if language=='en' else ('Zufallsmon' if clean else 'Zufalls-Pokémon')))+[0xfffe,0xf000,0xbe02,0,0xf000,0x0101,1,1,0xffff]
         require(len(words)<=n,'Starter label overflow')
         words += [65535]*(n-len(words))
         for j in range(n-1,-1,-1):
             struct.pack_into('<H',rom,pos+2*j,words[j]^key)
             key=((key>>3)|(key<<13))&65535
 
-    patch_messages(rom, clean)
+    patch_messages(rom, clean, language)
     enable_hms(rom)
     struct.pack_into('<H',rom,0x15e,crc16(rom[:0x15e]))
     with dest.open('xb') as f: f.write(rom)
@@ -1600,4 +1633,5 @@ def patch(source,dest,toolsdir):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('source',type=pathlib.Path); p.add_argument('destination',type=pathlib.Path); p.add_argument('blz_tools',type=pathlib.Path)
-    args=p.parse_args(); patch(args.source,args.destination,args.blz_tools)
+    p.add_argument("--messages", choices=("de","en"),default="de",help="Language of the new mod messages; the original game remains German")
+    args=p.parse_args(); patch(args.source,args.destination,args.blz_tools,args.messages)
