@@ -2,7 +2,7 @@
 """Original rule hooks for the German Pokémon Black Nuzlocke mod (final).
 Requires Python 3, clang (ARMv5 Thumb target), and aletheia's standalone
 MIT-licensed tools/blz.py (not game source). No ROM or save data included.
-Usage: python3 NuzlockeRulesRouteFinal.py SOURCE.nds DEST.nds /path/to/aletheia/tools
+Usage: python3 patch.py SOURCE.nds DEST.nds /path/to/aletheia/tools
 Never modifies SOURCE or any save file. Destination must not already exist.
 """
 import argparse, hashlib, pathlib, struct, subprocess, sys, tempfile, os, shlex
